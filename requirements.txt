@@ -1,0 +1,11 @@
+﻿# Core ML/NLP Libraries
+transformers>=4.28.0      # Hugging Face transformers library for NLP models
+datasets                  # Hugging Face datasets library for data loading
+evaluate                  # Evaluation metrics library
+torch                     # PyTorch - deep learning framework
+accelerate                # For distributed training and inference
+
+# Web Framework & API
+fastapi                   # FastAPI framework for building REST APIs
+uvicorn[standard]         # ASGI server to run FastAPI app
+pydantic                  # Data validation using Python type annotations

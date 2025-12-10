@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DistilBERT Classifier UI</title>
+  <style>
+    body{font-family:Inter, system-ui, Arial; background:#f7f8fb; color:#111; padding:24px;}
+    .container{max-width:820px;margin:0 auto;background:#fff;padding:20px;border-radius:10px;box-shadow:0 6px 20px rgba(20,20,50,0.06);}
+    h1{font-size:20px;margin:0 0 12px}
+    textarea,input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e3e7ef;border-radius:8px;font-size:14px}
+    .row{display:flex;gap:10px;margin-top:8px}
+    .row input[type="number"]{width:140px}
+    button{background:#2563eb;color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+    button.secondary{background:#eef2ff;color:#111}
+    .examples{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .chip{background:#f1f5f9;padding:6px 10px;border-radius:999px;cursor:pointer;border:1px solid #eef2ff}
+    .output{margin-top:16px;padding:12px;border-radius:8px;background:#0f172a10}
+    pre{white-space:pre-wrap;word-break:break-word}
+    .small{font-size:13px;color:#6b7280}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>DistilBERT Classifier — Quick Tester</h1>
+    <div class="small">Enter text, set top_k, and click <b>Classify</b>. Make sure your server is running at <code>http://127.0.0.1:8000</code>.</div>
+
+    <label style="margin-top:12px;display:block;font-weight:600">Text</label>
+    <textarea id="text" rows="6" placeholder="Type or paste text to classify...">very good app </textarea>
+
+    <div class="row" style="margin-top:10px">
+      <label style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:13px;color:#374151">Top K</span>
+        <input id="top_k" type="number" min="1" value="1">
+      </label>
+      <button id="btn" style="margin-left:auto">Classify</button>
+      <button id="btn-examples" class="secondary">Load examples</button>
+    </div>
+
+    <div class="examples" style="margin-top:12px">
+      <div class="chip" data-ex="I’ve used this app for almost six months now and honestly it’s a strange experience. The interface is clean and smooth, and some updates genuinely improved performance. But every time I start enjoying it, a new bug appears and ruins the flow. Customer support replies quickly but rarely solves anything. Overall, I don’t love it and I don’t completely hate it either. It’s useful, but it’s also frustrating.">Mixed long review</div>
+      <div class="chip" data-ex="This is honestly one of the best apps I've installed this year. The design is beautiful, the features are powerful, and everything runs surprisingly fast even on my older phone. However, I do worry about the data permissions it asks for—location, contacts, storage, and microphone access. I trust the company, but it still makes me a bit uncomfortable. Still, overall the experience has been excellent.">Positive w/ concern</div>
+      <div class="chip" data-ex="I appreciate the developers’ effort and I can see the potential of this app. Unfortunately, my actual experience has been disappointing. The app crashes almost every time I try to open a project, and the autosave feature fails randomly. I genuinely wanted to like this app because the idea is excellent, but the execution feels unfinished. I hope future updates fix these problems.">Polite negative</div>
+    </div>
+
+    <div class="output" id="output" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>Response</strong>
+        <button id="copy" class="secondary">Copy JSON</button>
+      </div>
+      <pre id="result">...</pre>
+    </div>
+
+    <div style="margin-top:12px" class="small">
+      Tip: If your FastAPI server is on another host/port, edit <code>API_URL</code> in the page's script.
+    </div>
+  </div>
+
+<script>
+const API_URL_DEFAULT = "http://127.0.0.1:8000/predict_text";
+const textEl = document.getElementById("text");
+const topkEl = document.getElementById("top_k");
+const btn = document.getElementById("btn");
+const out = document.getElementById("output");
+const result = document.getElementById("result");
+const copyBtn = document.getElementById("copy");
+const chips = document.querySelectorAll(".chip");
+const loadExamples = document.getElementById("btn-examples");
+
+let API_URL = API_URL_DEFAULT;
+
+async function callPredict(payload) {
+  try {
+    result.textContent = "Waiting for response...";
+    out.style.display = "block";
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      result.textContent = JSON.stringify(data, null, 2);
+      return;
+    }
+    // pretty print
+    result.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    result.textContent = "Network or server error: " + (e.message || e);
+    out.style.display = "block";
+  }
+}
+
+btn.addEventListener("click", () => {
+  const text = textEl.value.trim();
+  if (!text) {
+    alert("Enter some text to classify.");
+    return;
+  }
+  const topk = Math.max(1, parseInt(topkEl.value) || 1);
+  callPredict({text: text, top_k: topk});
+});
+
+copyBtn.addEventListener("click", () => {
+  navigator.clipboard.writeText(result.textContent).then(()=> {
+    copyBtn.textContent = "Copied!";
+    setTimeout(()=>copyBtn.textContent = "Copy JSON", 1200);
+  }).catch(()=> alert("Copy failed"));
+});
+
+chips.forEach(c => {
+  c.addEventListener("click", () => {
+    textEl.value = c.getAttribute("data-ex");
+    window.scrollTo({top:0,behavior:"smooth"});
+  });
+});
+
+loadExamples.addEventListener("click", () => {
+  // cycle through example set quickly
+  const ex = [
+    "I’ve used this app for almost six months now and honestly it’s a strange experience. The interface is clean and smooth, and some updates genuinely improved performance. But every time I start enjoying it, a new bug appears and ruins the flow. Customer support replies quickly but rarely solves anything. Overall, I don’t love it and I don’t completely hate it either. It’s useful, but it’s also frustrating.",
+    "This is honestly one of the best apps I've installed this year. The design is beautiful, the features are powerful, and everything runs surprisingly fast even on my older phone. However, I do worry about the data permissions it asks for—location, contacts, storage, and microphone access. I trust the company, but it still makes me a bit uncomfortable. Still, overall the experience has been excellent.",
+    "I appreciate the developers’ effort and I can see the potential of this app. Unfortunately, my actual experience has been disappointing. The app crashes almost every time I try to open a project, and the autosave feature fails randomly. I genuinely wanted to like this app because the idea is excellent, but the execution feels unfinished. I hope future updates fix these problems."
+  ];
+  textEl.value = ex[Math.floor(Math.random()*ex.length)];
+});
+</script>
+</body>
+</html>
